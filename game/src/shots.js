@@ -1,13 +1,16 @@
 // Ember Clash — screenshot scenes. Each scene plays the real match
 // forward from a fresh, seeded world with scripted inputs, so every frame
 // is what a real game looks like and the same seed always gives the same
-// frame. ?shot=title | fight | ko picks the scene; anything else is title.
+// frame. ?shot=title | fight | ko | cpu picks the scene; anything else is
+// title. The cpu scene plays the solo match: Bryn is driven by the CPU
+// brain, so the frame shows the mode a lone player actually gets.
 //
 // A script is a table of [until-seconds, buttons] rows, read top to
 // bottom: the first row whose time has not arrived yet wins. A button
 // value of `true` holds it down; `{ every: n }` taps it once every n
 // steps, for the rhythms (fireball, jabs) that repeat.
 import { createMatch, startRound, stepMatch, emptyInput } from './combat.js';
+import { createCpuBrain, cpuInput } from './cpu.js';
 import { SCREEN } from './render.js';
 
 const STEP = 1 / 60;
@@ -25,6 +28,9 @@ const P1_SCRIPT = [
   [4.6, { ember: { every: 60 } }],
   [5.2, { right: true }],
   [5.35, { kick: true }],
+  [6.0, { ember: { every: 60 } }],
+  [6.6, { right: true }],
+  [6.75, { kick: true }],
   [Infinity, { jab: { every: 45 } }],
 ];
 
@@ -72,19 +78,51 @@ function skipIntro(match, seconds = 1.5) {
 
 function stageFightScene(match) {
   startRound(match);
-  // Start in range so the bout is already trading blows, and stop the
-  // moment a kick lands with sparks in the air — the frame that reads.
-  match.fighters[0].x = 540;
-  match.fighters[1].x = 740;
+  // Start in range so the bout is already trading blows. Stop on the
+  // frame that reads best: a fireball in flight, or a kick landing with
+  // the fighters still separated and sparks in the air — never the
+  // point-blank clinch where the two sprites merge into one blob.
+  match.fighters[0].x = 520;
+  match.fighters[1].x = 760;
   skipIntro(match);
   let step = 0;
-  for (; step < 9 / STEP; step += 1) {
+  for (; step < 12 / STEP; step += 1) {
     if (match.phase !== 'fight') break;
     stepMatch(match, [scriptedInput(P1_SCRIPT, step), scriptedInput(P2_SCRIPT, step)], STEP);
+    const gap = Math.abs(match.fighters[1].x - match.fighters[0].x);
+    if (match.projectiles.length > 0) break;
     const attacker = match.fighters.find((f) => f.attack !== null);
     const kickLanding = attacker && attacker.attack.name === 'kick' && match.sparks.length > 0;
     const hurt = match.fighters[1].health <= 90 || match.fighters[0].health <= 92;
-    if (kickLanding && hurt) break;
+    if (kickLanding && hurt && gap > 95) break;
+    if (hurt && step > 9 / STEP) break;
+  }
+  return { screen: SCREEN.PLAY };
+}
+
+// The solo match, staged: Kora attacks on the script while Bryn is
+// driven by the CPU brain, so the frame shows a real solo bout — the
+// CPU closing in, blocking, or throwing a fireball back.
+function stageCpuScene(match) {
+  match.mode = 'cpu';
+  startRound(match);
+  match.fighters[0].x = 520;
+  match.fighters[1].x = 780;
+  skipIntro(match);
+  const brain = createCpuBrain();
+  let step = 0;
+  for (; step < 12 / STEP; step += 1) {
+    if (match.phase !== 'fight') break;
+    const p1 = scriptedInput(P1_SCRIPT, step);
+    const p2 = cpuInput(match, match.fighters[1], match.fighters[0], brain, STEP);
+    stepMatch(match, [p1, p2], STEP);
+    const gap = Math.abs(match.fighters[1].x - match.fighters[0].x);
+    if (match.projectiles.length > 0) break;
+    const attacker = match.fighters.find((f) => f.attack !== null);
+    const kickLanding = attacker && attacker.attack.name === 'kick' && match.sparks.length > 0;
+    const hurt = match.fighters[1].health <= 90 || match.fighters[0].health <= 92;
+    if (kickLanding && hurt && gap > 95) break;
+    if (hurt && step > 9 / STEP) break;
   }
   return { screen: SCREEN.PLAY };
 }
@@ -124,6 +162,7 @@ function stageTitleScene(match) {
 const SCENES = {
   fight: stageFightScene,
   ko: stageKoScene,
+  cpu: stageCpuScene,
   title: stageTitleScene,
 };
 

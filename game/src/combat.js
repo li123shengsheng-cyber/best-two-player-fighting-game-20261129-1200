@@ -22,6 +22,7 @@ const START_X = [380, 900];
 export function createMatch(seed = 20261129) {
   const match = {
     rng: makeRng(seed),
+    mode: 'versus', // 'versus' = two players, 'cpu' = solo vs the CPU
     phase: MATCH_PHASE.INTRO,
     phaseTime: 0,
     round: 1,

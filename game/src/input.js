@@ -5,6 +5,7 @@
 // "/" uppercut, "'" ember fireball, Right-Shift dash.
 // Mouse: click the on-screen buttons to jab/kick/block, or click a
 // fighter to nudge them. Enter starts / restarts, P pauses, M mutes.
+// 1 starts a solo match against the CPU, 2 a two-player match.
 import { emptyInput } from './combat.js';
 
 // One row per key: [event.code, player, action]. The map below is built
@@ -31,6 +32,8 @@ export function createInput() {
     pausePressed: false,
     mutePressed: false,
     startPressed: false,
+    soloPressed: false,
+    versusPressed: false,
   };
 }
 
@@ -46,6 +49,8 @@ export function attachKeyboard(input, target) {
     if (event.code === 'Enter') input.startPressed = true;
     if (event.code === 'KeyP') input.pausePressed = true;
     if (event.code === 'KeyM') input.mutePressed = true;
+    if (event.code === 'Digit1') input.soloPressed = true;
+    if (event.code === 'Digit2') input.versusPressed = true;
   });
   target.addEventListener('keyup', (event) => {
     const binding = KEY_MAP.get(event.code);

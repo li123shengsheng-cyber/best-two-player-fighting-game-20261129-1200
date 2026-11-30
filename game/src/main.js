@@ -7,6 +7,7 @@
 // createGame; the frame function only reads and advances it.
 import { ARENA } from './config.js';
 import { createMatch, startRound, stepMatch, MATCH_PHASE } from './combat.js';
+import { createCpuBrain, cpuInput } from './cpu.js';
 import { createInput, attachKeyboard, attachMousePads, pollInputs } from './input.js';
 import { sfx, unlockAudio, toggleMute, startMusic, stopMusic } from './audio.js';
 import { drawMatch, SCREEN } from './render.js';
@@ -28,6 +29,8 @@ function createGame() {
     shotName,
     match: shotName ? createShotMatch() : createMatch((Date.now() % 100000) | 0),
     input: createInput(),
+    mode: 'versus', // 'versus' = two players, 'cpu' = solo vs the CPU
+    cpuBrain: createCpuBrain(),
     screen: SCREEN.TITLE,
     paused: false,
     lastHealth: [100, 100],
@@ -44,22 +47,42 @@ function announce(game, text) {
 }
 
 // A fresh match for a new fight, keeping the same game object: new
-// fighters, round one, a fresh seeded stream, then the intro.
-function restartMatch(game) {
+// fighters, round one, a fresh seeded stream, then the intro. `mode`
+// picks the opponent: 'versus' for two players, 'cpu' for a solo match
+// where Bryn is driven by the CPU brain.
+function restartMatch(game, mode = game.mode) {
   const fresh = createMatch((Date.now() % 100000) | 0);
+  game.mode = mode;
+  game.cpuBrain = createCpuBrain();
   game.match.fighters = fresh.fighters;
   game.match.round = 1;
   game.match.rng = fresh.rng;
+  game.match.mode = mode;
   startRound(game.match);
   game.screen = SCREEN.PLAY;
   stopMusic();
   sfx.round();
-  announce(game, 'Round 1. Fight!');
+  announce(game, mode === 'cpu' ? 'Solo vs CPU. Round 1. Fight!' : 'Round 1. Fight!');
 }
 
-// Enter / pause / mute keys, read once per frame.
+// Enter / pause / mute keys, read once per frame. 1 starts solo vs the
+// CPU, 2 two-player; Enter starts with the mode already picked.
 function handleMetaKeys(game) {
   const { input, match } = game;
+  if (input.soloPressed) {
+    input.soloPressed = false;
+    unlockAudio();
+    if (game.screen === SCREEN.TITLE || match.phase === MATCH_PHASE.MATCH_END) {
+      restartMatch(game, 'cpu');
+    }
+  }
+  if (input.versusPressed) {
+    input.versusPressed = false;
+    unlockAudio();
+    if (game.screen === SCREEN.TITLE || match.phase === MATCH_PHASE.MATCH_END) {
+      restartMatch(game, 'versus');
+    }
+  }
   if (input.startPressed) {
     input.startPressed = false;
     unlockAudio();
@@ -83,6 +106,10 @@ function handleMetaKeys(game) {
 function advanceSim(game) {
   const { match } = game;
   const inputs = pollInputs(game.input);
+  // Solo mode: Bryn's pad comes from the CPU brain, not the keyboard.
+  if (game.mode === 'cpu') {
+    inputs[1] = cpuInput(match, match.fighters[1], match.fighters[0], game.cpuBrain, STEP);
+  }
   const before = match.phase;
   stepMatch(match, inputs, STEP);
   const [a, b] = match.fighters;

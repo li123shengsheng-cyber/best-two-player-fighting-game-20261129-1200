@@ -74,14 +74,16 @@ function paintFloor(ctx) {
   ctx.fillRect(0, ARENA.floorY, ARENA.width, ARENA.height - ARENA.floorY);
   ctx.fillStyle = '#6d3d27';
   for (let x = 0; x < ARENA.width; x += 96) ctx.fillRect(x, ARENA.floorY, 3, ARENA.height - ARENA.floorY);
+  // The painted centre circle sits low on the floor, well clear of the
+  // controls text at the bottom of the screen (glyph tops ~657).
   ctx.strokeStyle = 'rgba(255,179,71,0.5)';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.ellipse(640, ARENA.floorY + 58, 330, 34, 0, 0, Math.PI * 2);
+  ctx.ellipse(640, ARENA.floorY + 28, 330, 16, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.strokeStyle = 'rgba(255,179,71,0.25)';
   ctx.beginPath();
-  ctx.ellipse(640, ARENA.floorY + 58, 250, 24, 0, 0, Math.PI * 2);
+  ctx.ellipse(640, ARENA.floorY + 28, 250, 11, 0, 0, Math.PI * 2);
   ctx.stroke();
 }
 
@@ -317,7 +319,8 @@ function paintPlates(ctx, match) {
   ctx.fillText(`P1 · ${a.def.name} — ${a.def.title}`, 48, 52);
   ctx.textAlign = 'right';
   ctx.fillStyle = b.def.accent;
-  ctx.fillText(`${b.def.title} — ${b.def.name} · P2`, 1232, 52);
+  // Solo mode: the second plate names the CPU, not a second player.
+  ctx.fillText(match.mode === 'cpu' ? `CPU · ${b.def.name} — ${b.def.title}` : `${b.def.title} — ${b.def.name} · P2`, 1232, 52);
   ctx.textAlign = 'left';
   drawBar(ctx, 48, 64, 480, 26, a.health / 100, '#ff5a3c', false);
   drawBar(ctx, 752, 64, 480, 26, b.health / 100, '#4da3ff', true);
@@ -444,14 +447,19 @@ function paintSparks(ctx, match) {
   ctx.globalAlpha = 1;
 }
 
-function drawControls(ctx) {
+function drawControls(ctx, match) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(255,243,214,0.85)';
   ctx.fillText('P1: A/D move · W jump · S block · F jab · G kick · R uppercut · T fireball · Shift dash', 640, 668);
-  ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · , jab · . kick · / uppercut · \' fireball · Shift dash', 640, 692);
-  // Mouse pads.
+  // Solo mode: Bryn is the CPU, so the second line says so instead of
+  // listing keys nobody presses.
+  ctx.fillText(match.mode === 'cpu'
+    ? 'CPU plays BRYN — he blocks, dashes back and throws fireballs on his own'
+    : 'P2: ←/→ move · ↑ jump · ↓ block · , jab · . kick · / uppercut · \' fireball · Shift dash', 640, 692);
+  // Mouse pads. In solo mode the right pad belongs to the CPU, so it
+  // says so instead of listing clicks nobody can make.
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
   roundRect(ctx, 24, 636, 300, 60, 10);
   ctx.fill();
@@ -460,7 +468,7 @@ function drawControls(ctx) {
   ctx.fillStyle = '#ffd9a0';
   ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.fillText('P1 CLICK: JAB · KICK · BLOCK', 174, 672);
-  ctx.fillText('P2 CLICK: JAB · KICK · BLOCK', 1106, 672);
+  ctx.fillText(match.mode === 'cpu' ? 'CPU PLAYS BRYN' : 'P2 CLICK: JAB · KICK · BLOCK', 1106, 672);
   ctx.restore();
 }
 
@@ -476,7 +484,7 @@ export function drawMatch(ctx, match, screen, t) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fff3d6';
     ctx.font = 'bold 24px system-ui, sans-serif';
-    ctx.fillText('Press ENTER to fight — KORA the Ember Fox vs BRYN the Storm Badger', 640, 430);
+    ctx.fillText('Press 1 — SOLO vs CPU · Press 2 — TWO PLAYERS · ENTER — two players', 640, 430);
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillStyle = '#e8d9ff';
     ctx.fillText('Jab, kick, uppercut and a 50-meter ember fireball — block to cut damage to a quarter.', 640, 462);
@@ -489,6 +497,6 @@ export function drawMatch(ctx, match, screen, t) {
   paintSparks(ctx, match);
   const banner = bannerFor(match, screen);
   if (banner) drawBanner(ctx, banner[0], banner[1]);
-  drawControls(ctx);
+  drawControls(ctx, match);
   ctx.restore();
 }
